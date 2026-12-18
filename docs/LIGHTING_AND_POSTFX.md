@@ -1,56 +1,56 @@
-# Освещение, атмосфера и постобработка
+# Lighting, Atmosphere & Post-Processing
 
-Документ описывает световую схему сцены, зафиксированные параметры атмосферы, политику теней и стек постобработки.
+This document describes the scene's lighting rig, locked atmospheric parameters, shadow budget, and post-processing pipeline.
 
 ---
 
-## 1. Световая композиция (`src/lighting/lightingSystem.js`)
+## 1. Lighting Composition (`src/lighting/lightingSystem.js`)
 
-Для кинематографичного ночного контраста (тёплый натрий / холодный металлогалоген против глубокого синего ночного тумана) используются 4 уровня света:
+Cinematic nocturnal contrast (warm sodium vs. cool metal-halide against deep blue night mist) is built in four layers:
 
-1. **Ночной купол и общий туман:**
-   - Инвертированная сфера `skyDome` (`R = 320 м`), нижний пояс которой строго равен цвету `FogExp2` (`#080e1a`), с плавным градиентом к тёмно-синему ночному зениту (`#03060e`) — линия горизонта полностью растворяется без шва.
-   - `THREE.FogExp2('#080e1a', SCENE_FOG_DENSITY)` — зафиксированная плотность `0.03689` (`BASE_FOG_DENSITY = 0.031` при множителе тумана и объёмных лучей `fogMul = 1.50`).
-2. **Мягкий ночной `HemisphereLight` и контровой свет (без теней):**
-   - `HemisphereLight('#1a2b4a', '#0b0d10', 0.34)` — мягко подсвечивает тыльные грани щитков, балок и лестницы, не проваливая их в глухой чёрный.
-   - `moonKey` (`DirectionalLight`, `#5278b8`, `0.68`) и `moonBackRim` (`#37578c`, `0.44`) — прорисовывают стальные грани, заклёпки и бетонные тумбы.
-3. **Отражённая подсветка фермы (Bounce Fill):**
-   - Два локальных `PointLight` (`trussBounceLeft` и `trussBounceRight`) под поперечиной имитируют рассеянный свет прожекторов, подсвечивающий нижний пояс фермы, табличку `ЖП-14` и кабели. Их интенсивность зафиксирована на множителе `intensityMul = 1.19` в смешанной палитре (`mixed`).
-4. **6 промышленных прожекторов (`SpotLight`):**
+1. **Night sky dome & exponential fog:**
+   - Inverted `skyDome` sphere (`R = 320 m`) whose horizon band matches `FogExp2` (`#080e1a`) exactly and grades smoothly to a dark blue zenith (`#03060e`), eliminating any visible horizon seam.
+   - `THREE.FogExp2('#080e1a', SCENE_FOG_DENSITY)` with locked density `0.03689` (`BASE_FOG_DENSITY = 0.031` at `fogMul = 1.50`).
+2. **Nocturnal hemisphere & moonlight rim lights (non-shadow-casting):**
+   - `HemisphereLight('#1a2b4a', '#0b0d10', 0.34)` keeps rear cabinet faces, trusses, and ladder silhouettes legible without crushing to pure black.
+   - `moonKey` (`DirectionalLight`, `#5278b8`, `0.68`) and `moonBackRim` (`#37578c`, `0.44`) define steel edges, bolts, and concrete foundations.
+3. **Truss bounce fill:**
+   - Two local `PointLight` sources (`trussBounceLeft`, `trussBounceRight`) beneath the cross-beam simulate scattered floodlight bounce illuminating the lower chords, `ЖП-14` ID plate, and draped cables, locked at `intensityMul = 1.19` in the mixed spectrum.
+4. **6 industrial floodlights (`SpotLight`):**
 
-| № | Позиция `(X, Y, Z)` | Цель `(X, Y, Z)` | Роль (`mixed`) | Тени | Особенности |
+| # | Position `(X, Y, Z)` | Target `(X, Y, Z)` | Role (`mixed`) | Shadows | Purpose |
 | --- | --- | --- | --- | --- | --- |
-| 0 | `(-2.35, 6.56, +0.80)` | `(-1.85, 0.56, +6.8)` | Тёплый | **Да (2048²)** | Ключевой свет на путь 1 и ближние лужи |
-| 1 | `(+2.35, 6.56, +0.80)` | `(+1.55, 0.56, +5.2)` | Холодный | **Да (2048²)** | Ключевой свет на путь 2 |
-| 2 | `(0.00, 6.56, +0.72)` | `(0.00, 0.52, +1.8)` | Тёплый | Нет | Интенсивное световое пятно прямо под порталом |
-| 3 | `(-2.15, 6.62, -0.78)` | `(-2.05, 0.56, -7.8)` | Холодный | Нет | Контровой луч вдоль пути 1 в дальний туман |
-| 4 | `(+2.15, 6.62, -0.78)` | `(+2.15, 0.56, -8.2)` | Тёплый | Нет | Дальние блики вдоль рельсов пути 2 |
-| 5 | `(-4.15, 6.62, +0.72)` | `(-4.65, 1.00, +3.0)` | Тёплый | Нет | Скользящая подсветка левой опоры и `РШ-14` |
+| 0 | `(-2.35, 6.56, +0.80)` | `(-1.85, 0.56, +6.8)` | Warm | **Yes (`2048²`)** | Primary key light on Track 1 and foreground puddles |
+| 1 | `(+2.35, 6.56, +0.80)` | `(+1.55, 0.56, +5.2)` | Cool | **Yes (`2048²`)** | Primary key light on Track 2 |
+| 2 | `(0.00, 6.52, +0.76)` | `(0.00, 0.52, +4.4)` | Warm | No | Focused pool directly beneath the portal gantry |
+| 3 | `(-2.15, 6.56, -0.80)` | `(-2.05, 0.56, -8.2)` | Cool | No | Backlight shaft down Track 1 into distant mist |
+| 4 | `(+2.15, 6.56, -0.80)` | `(+2.15, 0.56, -8.5)` | Warm | No | Distant specular highlights along Track 2 rails |
+| 5 | `(-4.15, 6.56, +0.76)` | `(-4.55, 0.85, +4.8)` | Warm | No | Grazing accent on the left tower and `РШ-14` cabinet |
 
 ---
 
-## 2. Настройка теней
+## 2. Shadow Configuration
 
-- Используется `THREE.PCFSoftShadowMap`.
-- Тени отбрасывают **строго 2 ключевых прожектора** (`#0` и `#1`) с разрешением `2048 × 2048`.
-- Усечённая пирамида теней ограничена зоной портала (`near = 1.6`, `far = 24`), настроены `bias = -0.00045`, `normalBias = 0.028`, `radius = 2.8` для устранения shadow acne и лесенок.
-
----
-
-## 3. Зафиксированные параметры освещения и направленные блики
-
-- **Параметры (`SCENE_DEFAULTS` и `LIGHT_PALETTE` в `src/config/constants.js`):**
-  - `fogMul = 1.50` (умножает плотность объёмных конусов, луча светофора и экспоненциального тумана `SCENE_FOG_DENSITY = 0.03689`).
-  - `intensityMul = 1.19` (запечено в интенсивности прожекторов, bounce-ламп, эмиссии линз/отражателей и `uBaseAlpha` конусов при старте).
-  - `lightTemp = 'mixed'` — фиксированный контраст тёплого натрия (`#ffcf94`) и холодного металлогалогена (`#b5d5ff`).
-  - `flickerEnabled = false`, `dustEnabled = false` — моргание и частицы пыли отключены и не тратят ресурсы в кадре.
-- **Направленный ореол линз:** яркость спрайта-блика умножается на `smoothstep(-0.08, 0.55, dot(toCamera, spotDir))`, поэтому ореол виден только спереди светильника и не просвечивает сквозь корпус с тыльной стороны.
+- Uses `THREE.PCFSoftShadowMap`.
+- Strictly **2 key floodlights** (`#0` and `#1`) cast `2048 × 2048` shadows (plus the narrow `512 × 512` railway signal spot).
+- Shadow frusta are tightly scoped around the gantry (`near = 1.6`, `far = 26`) with `bias = -0.00045`, `normalBias = 0.028`, and `radius = 2.8` to avoid shadow acne and stair-stepping.
 
 ---
 
-## 4. Стек постобработки (`src/postprocessing/composer.js`)
+## 3. Locked Look-Dev Defaults & Directional Flares
 
-Рендеринг проходит через `EffectComposer` (с методом `dispose()` для всех проходов и render targets):
-1. **`RenderPass`** — основной HDR-рендер сцены.
-2. **`UnrealBloomPass`** (`strength: 0.30`, `radius: 0.45`, `threshold: 1.25`) — высокий порог гарантирует мягкое свечение строго ламп прожекторов, зелёного сигнала светофора и светодиодов щитков, не превращая лужи и рельсы в пересвеченные полосы.
-3. **`OutputPass`** — финальный `ACESFilmicToneMapping` (`exposure = 1.08`) и корректное преобразование в `sRGB`.
+- **Configuration (`SCENE_DEFAULTS` & `LIGHT_PALETTE` in `src/config/constants.js`):**
+  - `fogMul = 1.50` — boosts volumetric floodlight cones, signal beam density, and exponential fog (`SCENE_FOG_DENSITY = 0.03689`).
+  - `intensityMul = 1.19` — baked once at startup into spotlight intensities, bounce lights, burner/reflector/glass emissives, and volumetric `uBaseAlpha`.
+  - `lightTemp = 'mixed'` — fixed warm sodium (`#ffcf94`) vs. cool metal-halide (`#b5d5ff`) contrast.
+  - `flickerEnabled = false`, `dustEnabled = false` — flicker and atmospheric dust are disabled and incur zero per-frame cost.
+- **Directional lens flares:** sprite opacity is modulated by `smoothstep(-0.08, 0.55, dot(toCamera, spotDir))` so flares appear only when looking toward the front optics and never bleed through the rear housing.
+
+---
+
+## 4. Post-Processing Pipeline (`src/postprocessing/composer.js`)
+
+Rendering runs through `EffectComposer` (with full `dispose()` cleanup for all passes and internal render targets):
+1. **`RenderPass`** — HDR scene render.
+2. **`UnrealBloomPass`** (`strength: 0.30`, `radius: 0.45`, `threshold: 1.25`) — high threshold isolates soft atmospheric glow to lamp burners, the green signal lens, and cabinet status LEDs without blooming wet rails or puddle reflections.
+3. **`OutputPass`** — applies `ACESFilmicToneMapping` (`exposure = 1.08`) and linear-to-sRGB output conversion.

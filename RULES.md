@@ -1,35 +1,35 @@
-# Правила разработки геометрии и материалов (RULES)
+# Geometry & Material Authoring Rules (RULES)
 
-Обязательный технический чек-лист при создании и правке любой 3D-геометрии, UV-развёрток и процедурных PBR-материалов в проекте `eveningRailways`.
-
----
-
-## 1. Анти-растяжение текстур (Texels per Meter / Triplanar)
-
-- **Запрещено оставлять дефолтный UV без учёта габаритов меша** для длинных балок, раскосов, отбортовок, настилов, бетона, рельс, шпал и ограждений — в том числе для неизотропно масштабируемых `InstancedMesh` на базе `BoxGeometry(1, 1, 1)` или `CylinderGeometry`.
-- **Для процедурных текстур металла, бетона, балласта и грунта** использовать **world-space / triplanar проекцию** (см. `createTriplanarSteelMaterial` и `createTriplanarConcreteMaterial` в `src/materials/textures.js`) либо явный **box-projection / пересчёт UV пропорционально физическим размерам граней** с единым масштабом плотности (**texels per meter**).
-- **Все PBR-каналы должны маппиться согласованно:** при triplanar-проекции обязательно переводить на мировые координаты не только `map`, но также `normalMap`, `roughnessMap` и `metalnessMap`, а базовую Canvas-текстуру генерировать изотропной (без искусственных рамок по краям UV-тайла и без жёсткого направления вдоль одной оси UV).
-- **Инстансы с неизотропным масштабом (`scale(w, len, d)`):** в вершинном шейдере нормаль обязана преобразовываться через обратную транспонированную матрицу (`col / dot(col, col)`), чтобы на скошенных раскосах, косынках, вертикальных стойках и горизонтальных балках плотность текстуры и нормали полностью совпадали.
-- **Плоские решётки и листовые покрытия (настилы, панели):** `repeatX / repeatY` задавать строго пропорционально физическим габаритам `width / tileMeters` и `height / tileMeters`.
+Mandatory technical checklist when creating or modifying any 3D geometry, UV mappings, or procedural PBR materials in `eveningRailways`.
 
 ---
 
-## 2. Инженерные стыки и фурнитура вместо голого пересечения примитивов
+## 1. Anti-Stretching Texture Policy (Texels per Meter / Triplanar)
 
-- **При стыковке стоек, поручней, труб, кабелей, щитков и кронштейнов** всегда добавлять физический соединительный узел — **хомут (разрезную/проходную муфту), фланец, гильзу, косынку, накладку или сальник** — вместо голого пересечения двух примитивов.
-- **Перила и ограждения:**
-  - Поручни должны идти **цельно и непрерывно** через проходные хомуты/муфты (кольца или разрезные скобы чуть большего диаметра с небольшим зазором/стяжным болтом).
-  - У основания каждой стойки — **фланец на болтах и опорная гильза/стакан**, посаженные на реальную несущую конструкцию (пояс фермы, фундамент, опорную балку), а не обрывающиеся в воздухе или над отверстиями решётки.
-  - На всех свободных торцах труб и стоек — **заглушки** (сферические/фасочные пробки).
-  - Стойки и отбортовка не должны взаимопроникать «по центру» с образованием тонких обрывков/артефактов — разносить оси и соединять крепёжной скобой.
-- **Исключать Z-fighting на примыкающих пластинах и фланцах:** при плотной посадке опорных плит, косынок, табличек и фланцев на несущую поверхность использовать минимальный физический зазор или `polygonOffset` (`factor: -1, units: -1`).
+- **Never leave default unscaled UVs** on long beams, diagonal braces, kickplates, catwalk decks, concrete blocks, rails, sleepers, or railings — especially on non-uniformly scaled `InstancedMesh` primitives built from `BoxGeometry(1, 1, 1)` or `CylinderGeometry`.
+- **For procedural metal, concrete, ballast, and ground textures**, use **world-space triplanar projection** (see `createTriplanarSteelMaterial` and `createTriplanarConcreteMaterial` in `src/materials/textures.js`) or explicit **box projection / UV scaling proportional to physical face dimensions** with a uniform **texels-per-meter** density.
+- **Map every PBR channel consistently:** when using triplanar projection, sample not only `map`, but also `normalMap`, `roughnessMap`, and `metalnessMap` in world space, and author the source Canvas texture isotropically (no artificial UV-tile border wear and no directional bias locked to a single UV axis).
+- **Non-uniformly scaled instances (`scale(w, len, d)`):** transform vertex normals using the inverse-transpose normal matrix (`col / dot(col, col)`) so diagonal braces, gusset plates, vertical columns, and horizontal chords share identical texture density and shading response.
+- **Flat gratings and sheet panels (decks, walkways):** set `repeatX / repeatY` strictly proportional to physical dimensions (`width / tileMeters` and `height / tileMeters`).
 
 ---
 
-## 3. Обязательная проверка после любых правок геометрии и материалов
+## 2. Engineered Joint Fittings Instead of Bare Primitive Intersections
 
-После каждого изменения геометрии или шейдеров обязательно выполнять визуальную ревизию на **крупных планах (close-up)** с нескольких ракурсов:
-1. **Stretching (растяжение текстур):** проверить длинные пояса ригеля, скошенные раскосы, узловые косынки, отбортовки, настил и бетонные грани на отсутствие вытянутых полос и на совпадение плотности зерна/ржавчины между элементами разной длины и угла наклона.
-2. **Z-fighting (мерцание копланарных граней):** проверить фланцы, опорные плиты, косынки, таблички, накладки и стыки труб при вращении камеры.
-3. **Висящие и недоходящие концы:** проверить основания стоек перил, нижние/верхние торцы лестницы и защитной клетки, окончания кабелей, кронштейны и стыки поручней — ни один элемент не должен обрываться в пустоте или протыкать соседний профиль насквозь без узла крепления.
-4. **Консоль браузера:** убедиться в отсутствии ошибок компиляции GLSL-шейдеров и предупреждений WebGL.
+- **Whenever stanchions, handrails, pipes, cables, cabinets, or brackets meet**, always add a physical connecting fitting — a **clamp (split/pass-through sleeve), flange, socket collar, gusset plate, splice plate, or cable gland** — rather than a bare primitive-to-primitive intersection.
+- **Railings and guardrails:**
+  - Handrails must run **continuously and uninterrupted** through pass-through clamps/sleeves (slightly larger diameter collars or split sleeves with a small gap and pinch bolt).
+  - Every stanchion base must sit inside a **bolted base flange and socket collar** mounted flush onto a real load-bearing structure (truss chord, concrete foundation, or support beam) rather than terminating in mid-air or over grating openings.
+  - Every free pipe or rod end must be closed with a **domed or beveled end cap**.
+  - Stanchions and kickplates must not share the same centerline and slice into each other — offset their axes cleanly and tie them together with fastening clips.
+- **Eliminate Z-fighting on overlapping plates and flanges:** when seating baseplates, gussets, signs, or flanges flush against a structural surface, apply a small physical clearance or `polygonOffset` (`factor: -1, units: -1`).
+
+---
+
+## 3. Mandatory Close-Up Verification After Geometry or Material Changes
+
+After any edit to geometry or shaders, inspect **close-up views** from multiple angles:
+1. **Texture stretching:** verify long cross-beam chords, angled diagonal braces, gusset plates, kickplates, catwalk grating, and concrete faces for stretched stripes and consistent grain/rust density across members of different lengths and angles.
+2. **Z-fighting:** orbit around flanges, baseplates, gussets, signs, splice plates, and pipe joints to confirm zero coplanar flickering.
+3. **Floating or disconnected ends:** inspect stanchion bases, ladder and safety-cage ends, cable runs, brackets, and handrail corners — nothing may terminate in empty air or pierce an adjacent profile without a proper fitting.
+4. **Browser console:** verify zero GLSL shader compilation errors and zero WebGL warnings.

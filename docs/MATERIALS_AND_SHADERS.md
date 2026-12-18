@@ -1,59 +1,60 @@
-# Материалы, процедурные текстуры и GLSL-шейдеры
+# Materials, Procedural Textures & GLSL Shaders
 
-Все поверхности и визуальные эффекты создаются процедурно на клиенте, обеспечивая мгновенную загрузку без внешних файлов.
-
----
-
-## 1. Шумовой фундамент (`src/utils/noise.js`)
-
-Для бесшовного тайлинга используются периодические (tileable) генераторы:
-- **`valueNoiseTileable` / `fbmTileable`** — многооктавный фрактальный шум с периодом по осям `U/V`, устраняющий видимые швы на длинных полотнах балласта и стали.
-- **`voronoiTileable`** — клеточный шум Вороного (расстояния `d1`, `d2`, ребро `d2 - d1`, случайный `cellId`), имитирующий острые грани дроблёного гранитного щебня.
-- **`heightToNormalCanvas`** — преобразование карты высот в тангенциальную карту нормалей фильтром Собеля `3×3` с циклическим сэмплированием границ.
+All textures, reflection maps, and visual effects are generated procedurally on the client in real time with zero external asset files.
 
 ---
 
-## 2. Процедурные PBR-текстуры на Canvas (`src/materials/textures.js`)
+## 1. Procedural Noise Foundation (`src/utils/noise.js`)
 
-| Материал | Генерируемые карты | Художественные особенности |
+Periodic (tileable) noise generators eliminate visible seams across large surfaces:
+- **`valueNoiseTileable` / `fbmTileable`** — multi-octave periodic fractal noise along `U/V`.
+- **`voronoiTileable`** — cellular Voronoi noise (`d1`, `d2`, edge distance `d2 - d1`, random `cellId`) used for sharp crushed granite ballast facets and galvanized zinc spangle.
+- **`heightToNormalCanvas`** — converts scalar height fields into tangent-space normal maps via a cyclic `3×3` Sobel filter.
+
+---
+
+## 2. Procedural Canvas PBR Maps (`src/materials/textures.js`)
+
+| Material | Generated Maps | Visual Characteristics |
 | --- | --- | --- |
-| **Щебень (`ballast`)** | `map`, `normalMap`, `roughnessMap` | Двухмасштабный Вороной (18 и 34 ячейки), тёплые/холодные гранитные сколы, мокрые глянцевые пятна в `roughnessMap` |
-| **Влажный грунт (`earth`)** | `map`, `normalMap`, `roughnessMap` | Тёмный суглинок с перепадами влажности и рельефа |
-| **Сталь фермы (`steel`)** | `map`, `normalMap`, `roughnessMap`, `metalnessMap` | Изотропная `512×512` тёмно-серо-синяя промышленная сталь с цинковой кристаллизацией и пятнами ржавчины (`roughness 0.86–0.92`); маппится через world-space triplanar (`createTriplanarSteelMaterial`) |
-| **Рельсы (`railRust`, `railCrownRoughness`)** | `map`, `normalMap`, `roughnessMap` | Шероховатая тёмная окалина на шейке/подошве; матово-влажная сталь головки (`roughness 0.25`, карта `0.20–0.36`, `metalness 0.90`, `envMapIntensity 0.85`) без «неонового» пересвета |
-| **Шпалы (`sleeper`)** | `map`, `normalMap`, `roughnessMap` | Продольные волокна древесины, трещины, маслянистые разводы креозота |
-| **Бетон (`concrete`)** | `map`, `normalMap`, `roughnessMap` | Швы опалубки, каверны, капиллярное потемнение и пониженная шероховатость у влажного низа фундамента |
-| **Настил (`grating`)** | `map`, `alphaMap` | Сварная стальная решётка `256×256` с `alphaTest: 0.35` и единым метрическим масштабом `0.39 м/тайл` по длине и ширине настила, пропускающая свет и тени насквозь |
-| **Лужи (`puddle`)** | `normalMap`, `alphaMap` | Кольцевая микрорябь от мороси + волнистая альфа-маска органического края |
-| **Знаки и щиты** | `signHV`, `signNum`, `signHazard`, `relayFront` | Векторная отрисовка табличек «Высокое напряжение», `ЖП-14`, диагональных полос и двери `РШ-14` со следами грязи |
-| **Ореол (`createRadialGlowTexture`)** | Монохромная радиальная альфа-карта | Чисто белый градиент, чтобы `SpriteMaterial.color` точно окрашивал блик в тёплый или холодный спектр |
+| **Ballast (`ballast`)** | `map`, `normalMap`, `roughnessMap` | Dual-scale Voronoi (`18` and `34` cells), warm/cool granite chips, glossy damp patches in `roughnessMap` |
+| **Damp earth (`earth`)** | `map`, `normalMap`, `roughnessMap` | Dark wet loam with moisture and micro-relief variation |
+| **Structural steel (`steel`)** | `map`, `normalMap`, `roughnessMap`, `metalnessMap` | Isotropic `512×512` dark galvanized slate-blue steel with zinc spangle and matte iron-oxide rust (`roughness 0.86–0.92`), sampled via world-space triplanar projection (`createTriplanarSteelMaterial`) |
+| **Rails (`railRust`, `railCrownRoughness`, `railCrownNormal`)** | `map`, `normalMap`, `roughnessMap` | Matte dark mill-scale rust on web/foot; satin longitudinal wheel-worn steel on the running crown (`roughness 0.20–0.36`, `metalness 0.90`, `envMapIntensity 0.85`) |
+| **Wooden sleepers (`sleeper`, `sleeperEnd`)** | `map`, `normalMap`, `roughnessMap` | Longitudinal wood fibers, knots, drying checks, oily creosote staining, plus dedicated concentric end-grain maps for cut sleeper ends |
+| **Concrete (`concrete`)** | `map`, `normalMap`, `roughnessMap` | Formwork seams, surface pitting, capillary damp darkening near the base |
+| **Catwalk grating (`grating`)** | `map`, `alphaMap` | `256×256` welded bar grating (`alphaTest: 0.35`) mapped at a uniform metric scale (`0.39 m/tile`) along both walkway axes, allowing light and shadows through |
+| **Puddles (`puddle`)** | `normalMap`, `alphaMap` | Low-frequency wind ripples + domain-warped organic edge alpha mask |
+| **Signage & stencils** | `signHV`, `signNum`, `signHazard`, `relayFront` | Vector-rendered high-voltage plates, `ЖП-14` gantry ID, diagonal hazard chevrons, and `РШ-14` cabinet front with grime |
+| **Lens flare (`createRadialGlowTexture`)** | Monochrome radial alpha map | Pure white falloff so `SpriteMaterial.color` tints accurately to warm or cool floodlight spectra |
 
 ---
 
-## 3. Процедурное ночное PMREM-окружение (`src/materials/environment.js`)
+## 3. Procedural Nocturnal PMREM Environment (`src/materials/environment.js`)
 
-Чтобы зеркальные головки рельсов, лужи и потёртые грани фермы отражали реальный ночной свет без тяжёлого raytracing/planar-reflection:
-- С помощью `THREE.PMREMGenerator.fromScene` строится кубмапа, содержащая ночной градиент неба (`#0c172a` у горизонта → `#02050b` в зените), 6 мягких гауссовых долей прожекторов в смешанном спектре (`mixed`) и мягкий изумрудный маркер светофора.
-- Временная геометрия/материал купола и `PMREMGenerator` освобождаются сразу после генерации, а итоговый `WebGLRenderTarget` освобождается в `ui.dispose()` при выгрузке сцены.
+To give rail crowns, puddles, and metallic gantry edges realistic night reflections without costly planar reflections or raytracing:
+- `THREE.PMREMGenerator.fromScene` bakes a cubemap containing a deep nocturnal sky gradient (`#0c172a` horizon → `#02050b` zenith), 6 smooth radial Gaussian floodlight lobes in the fixed mixed spectrum (`mixed`), and a subtle emerald railway-signal glint.
+- Temporary dome geometry, shader material, and `PMREMGenerator` are disposed immediately after baking; the resulting `WebGLRenderTarget` is disposed during `ui.dispose()` on teardown.
 
 ---
 
-## 4. Кастомные GLSL-шейдеры
+## 4. Custom GLSL Shaders
 
-### 4.1. Объёмные световые конусы (`src/lighting/lightingSystem.js`)
-Двухслойные удлинённые и расширенные усечённые конусы (`12.2–17.6 м`, достают до самой насыпи и рельсов) с `AdditiveBlending` и `depthWrite: false`:
-- **Усиленное Fresnel-растворение краёв:** `pow(abs(dot(vNormalView, viewDir)), 2.65)` (внешний конус) и `2.25` (ядро) полностью убирают резкие контуры.
-- **Продольное затухание:** плавное появление у стекла (`smoothstep(0.0, 0.045, vAxial)`) и мягкий спад `pow(1.0 - vAxial, 1.32)`.
-- **3D-дымка (`fbm3`):** двухслойный 3D-шум в мировых координатах с едва заметным дрейфом по ветру.
-- **Мягкие отсечки:** растворение у балласта (`smoothstep(0.12, 0.96, vWorldPos.y)`) и при приближении камеры.
+### 4.1. Volumetric Floodlight Cones (`src/lighting/lightingSystem.js`)
+Dual-layer tapered cones (`13.0–17.6 m`, reaching down to the ballast and rails) rendered with `AdditiveBlending` and `depthWrite: false`:
+- **Fresnel silhouette softening:** `pow(abs(dot(vNormalView, viewDir)), 2.65)` (outer cone) and `2.25` (inner core) dissolve hard edges completely.
+- **Axial attenuation:** smooth onset at the fixture lens (`smoothstep(0.0, 0.045, vAxial)`) and gradual decay `pow(1.0 - vAxial, 1.32)`.
+- **3D drifting mist (`fbm3`):** two-layer world-space 3D noise drifting slowly across the light shafts.
+- **Soft cutoffs:** gentle fade near ballast height (`smoothstep(0.12, 0.96, vWorldPos.y)`) and close camera proximity.
+- Locked `intensityMul (1.19) × fogMul (1.50)` multipliers are folded directly into `uBaseAlpha` at initialization.
 
-### 4.4. Anti-tiling world-space шейдер земли и трипланарный бетон (`src/scene/terrainAndTracks.js`, `src/materials/textures.js`)
-- **Земля и переход с балластом:** через `onBeforeCompile` смешаны 3 повёрнутые мировые проекции (`0.042`, `0.145`, `0.44`) и 2D FBM (влажная грязь `roughness 0.26–0.40`, сухая глина `0.86–0.96`, камушки). На `ballastMat` используется волнообразная FBM-маска границы с затуханием `normalMap` щебня в точности к мировому шейдеру грязи — прямой шов отсутствует.
-- **Трипланарный бетон (`createTriplanarConcreteMaterial`):** проецирование по трём мировым осям (`scale = 0.68`) устраняет растягивание текстуры на боковых гранях фундаментов, добавляет вертикальные потёки влаги/ржавчины и матовую шероховатость (`roughness 0.82–0.98`, `envMapIntensity: 0.24`) без паразитных синих бликов.
-- **Трипланарная конструкционная сталь (`createTriplanarSteelMaterial`):** world-space triplanar проекция (`triScale = 0.88`) для всех 4 PBR-карт (`map`, `normalMap` через Whiteout-блендинг, `roughnessMap`, `metalnessMap`) с корректной обратной транспонированной нормалью для неизотропно масштабируемых `InstancedMesh` балок, раскосов, косынок и отбортовок. Гарантирует одинаковую плотность зерна и ржавчины на вертикальных стойках, скошенных раскосах, косынках и длинном ригеле без полосатого растяжения, дополняя базовую текстуру вертикальными мировыми потёками и окислением узлов.
+### 4.2. Optional Atmospheric Dust (`src/lighting/dustSystem.js`)
+Optional GPU particle module disabled by default (`SCENE_DEFAULTS.dustEnabled = false` — skipped completely at startup with zero network, GPU, or CPU cost). When enabled in `constants.js`, animates drifting motes in the vertex shader with analytical spotlight cone gating.
 
-### 4.2. Пылинки и морось в лучах (`src/lighting/dustSystem.js`)
-Опциональный GPU-модуль (отключён по умолчанию: `SCENE_DEFAULTS.dustEnabled = false` — при старте сцены не импортируется и не создаёт GPU-буферов). При включении в `constants.js` анимирует частицы в вершинном шейдере с аналитической проверкой попадания в конусы 6 прожекторов.
+### 4.3. Wind-Animated Grass (`src/scene/tracksideProps.js`)
+Injected into `MeshStandardMaterial` via `grassMat.onBeforeCompile`, applying sinusoidal vertex sway proportional to `bend * bend` and per-instance world-position phase while preserving full PBR lighting and shadow reception.
 
-### 4.3. Ветер на траве (`src/scene/tracksideProps.js`)
-Через `grassMat.onBeforeCompile` в стандартный PBR-шейдер `MeshStandardMaterial` внедряется синусоидальное смещение вершин, пропорциональное квадрату высоты травинки (`bend * bend`) и фазе от мировой позиции инстанса — трава плавно колышется на ночном ветру, сохраняя полное PBR-освещение и приём теней.
+### 4.4. Anti-Tiling Ground, Triplanar Concrete & Triplanar Steel (`src/scene/terrainAndTracks.js`, `src/materials/textures.js`)
+- **Ground & ballast transition:** blends 3 rotated world-space projections (`0.042`, `0.145`, `0.44`) with 2D FBM moisture/roughness variation and a wavy FBM ballast boundary mask so no straight seam exists between gravel and damp soil.
+- **Triplanar concrete (`createTriplanarConcreteMaterial`):** projects along all 3 world axes (`scale = 0.68`) to eliminate side-wall stretching, adding vertical rust/moisture drips and porous matte roughness (`0.82–0.98`, `envMapIntensity: 0.24`).
+- **Triplanar structural steel (`createTriplanarSteelMaterial`):** world-space triplanar projection (`triScale = 0.88`) across all 4 PBR maps (`map`, Whiteout-blended `normalMap`, `roughnessMap`, `metalnessMap`) using exact inverse-transpose normals for non-uniformly scaled `InstancedMesh` beams, diagonal braces, gusset plates, and kickplates. Ensures uniform grain and rust density across vertical towers, angled diagonals, gussets, and long horizontal chords, layered with world-space gravity drips and joint oxidation.

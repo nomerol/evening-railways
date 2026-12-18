@@ -1,18 +1,18 @@
-# Архитектура проекта
+# Project Architecture
 
-Документ описывает модульную структуру кода, зависимости между подсистемами, принятую систему координат и порядок выполнения главного цикла рендеринга.
-
----
-
-## 1. Принципы организации
-
-- **Нативные ES-модули без сборщика:** браузер загружает `./src/main.js` и его зависимости напрямую через локальный HTTP-сервер (`server.js`). Зависимости Three.js резолвятся через `<script type="importmap">` в `index.html`.
-- **Чёткое разделение ответственности:** каждый подкаталог в `src/` отвечает за один слой — конфигурацию (`config/`), математику (`utils/`), материалы (`materials/`), 3D-геометрию (`scene/`), свет и частицы (`lighting/`), постобработку (`postprocessing/`) и интерактивный интерфейс (`ui/`).
-- **Детерминированность:** все процедурные текстуры, расположение травы, микросмещения шпал и начальные позиции частиц используют детерминированный генератор `mulberry32` с фиксированными сидами — сцена выглядит воспроизводимо при каждом запуске.
+This document outlines the module layout, dependency graph, metric coordinate system, initialization order, render loop, and resource teardown lifecycle.
 
 ---
 
-## 2. Граф модулей
+## 1. Design Principles
+
+- **Native ES modules without a bundler:** the browser loads `./src/main.js` and its dependencies directly over the local HTTP server (`server.js`) or static hosting (GitHub Pages). Three.js `0.170.0` and addons resolve through `<script type="importmap">` in `index.html`.
+- **Clear separation of concerns:** each directory under `src/` owns a single layer — configuration (`config/`), math/noise (`utils/`), materials (`materials/`), 3D geometry (`scene/`), lighting (`lighting/`), post-processing (`postprocessing/`), and UI/camera (`ui/`).
+- **Determinism:** all procedural textures, grass placement, sleeper micro-offsets, and optional particle seeds use the deterministic `mulberry32` PRNG with fixed seeds so the scene reproduces identically on every load.
+
+---
+
+## 2. Module Graph
 
 ```mermaid
 flowchart TD
@@ -49,47 +49,47 @@ flowchart TD
 
 ---
 
-## 3. Система координат и масштаб
+## 3. Coordinate System & Metric Scale
 
-Сцена построена в реальных метрических единицах (**1 единица Three.js = 1 метр**):
+The scene is built in real-world meters (**1 Three.js unit = 1 meter**):
 
-| Ось / координата | Значение | Назначение |
+| Axis / Coordinate | Value | Purpose |
 | --- | --- | --- |
-| `Y = 0.00` | Уровень внешнего грунта | Подножие насыпи и дренажные канавы (`Y ≈ -0.16` на `|X| ≈ 7.9`) |
-| `Y = 0.56` | Верх щебёночной балластной призмы | Плато под путями с понижением до `0.485` в междупутье (`X = 0`) |
-| `Y = 0.635` | Верхняя грань шпал | Посадка подкладок и подошвы рельсов Р65 |
-| `Y = 6.75–8.15` | Нижний и верхний пояс поперечины | Пространственная горизонтальная ферма высотой `1.40 м` |
-| `Y = 8.21` | Решётчатый мостик (настил) | Перила поднимаются до `Y ≈ 9.29 м` |
-| `X = ±2.05` | Оси двух ж/д путей | Междупутье `4.10 м`, широкая колея `1.52 м` |
-| `X = ±5.55` | Оси вертикальных опор фермы | Бетонные фундаменты вне призмы балласта |
-| `Z ∈ [-28, +28]` | Продольная ось перегона | Длина диорамы `56 м`, растворяется в `FogExp2` с обеих сторон |
+| `Y = 0.00` | Surrounding ground level | Embankment toe and drainage ditches (`Y ≈ -0.16` at `|X| ≈ 7.9`) |
+| `Y = 0.56` | Top of crushed ballast prism | Track bed plateau dipping to `0.485` in the inter-track trough (`X = 0`) |
+| `Y = 0.635` | Top face of wooden sleepers | Seat for steel tie plates and R65 rail bases |
+| `Y = 6.75–8.15` | Lower & upper gantry chords | Spatial horizontal steel truss (`1.40 m` deep) |
+| `Y = 8.21` | Grated maintenance catwalk | Dual-tier handrails rise to `Y = 9.27 m` |
+| `X = ±2.05` | Dual railway track centerlines | Track spacing `4.10 m`, Russian broad gauge `1.52 m` |
+| `X = ±5.55` | Vertical portal tower centerlines | Stepped concrete foundations outside the ballast prism |
+| `Z ∈ [-28, +28]` | Longitudinal track axis | `56 m` foreground diorama dissolving seamlessly into `FogExp2` |
 
 ---
 
-## 4. Порядок инициализации (`src/main.js`)
+## 4. Initialization Flow (`src/main.js`)
 
-1. Создаётся `WebGLRenderer` (WebGL2, `antialias: true`, `PCFSoftShadowMap`, `ACESFilmicToneMapping`, `sRGBColorSpace`, `pixelRatio ≤ 2`).
-2. Инициализируются `Scene`, фон `#080e1a`, экспоненциальный туман `FogExp2` с зафиксированной плотностью `SCENE_FOG_DENSITY = 0.03689` (`fogMul = 1.50`), перспективная камера (`FOV 48°`) и `OrbitControls`.
-3. Генерируется пакет процедурных PBR-текстур (`createTextures`) с учётом `renderer.capabilities.getMaxAnisotropy()`.
-4. В сцену последовательно добавляются:
-   - земля, насыпь, шпалы, скрепления и рельсы Р65 (`createTerrainAndTracks`);
-   - дождевые лужи (`createPuddles`);
-   - портальная ферма, мостик, лестница, кабели и таблички (`createPortalGantry`);
-   - светофор, релейный шкаф `РШ-14`, столбики, трава и кусты (`createTracksideProps`);
-   - освещение (`intensityMul = 1.19`, палитра `mixed`, без моргания), светильники и GLSL-конусы (`createLightingAndVolumetrics`);
-   - опциональная система пыли (`dustSystem.js`) не загружается и не инстанцируется при `SCENE_DEFAULTS.dustEnabled === false`.
-5. Настраивается стек постобработки (`setupPostProcessing`) и биндинги панели `Camera` / горячих клавиш `1`–`3` + фиксированный `PMREM` (`setupUIAndCamera`).
-6. Регистрируются обработчики `resize`, `visibilitychange` (пауза цикла при скрытии вкладки) и `pagehide` (`dispose()` всех ресурсов WebGL/DOM), плавно скрывается оверлей `#loading-overlay` и запускается `requestAnimationFrame(animate)`.
+1. Creates `WebGLRenderer` (WebGL2, `antialias: true`, `PCFSoftShadowMap`, `ACESFilmicToneMapping`, `sRGBColorSpace`, `pixelRatio ≤ 2`).
+2. Initializes `Scene`, background `#080e1a`, exponential fog `FogExp2` with locked density `SCENE_FOG_DENSITY = 0.03689` (`fogMul = 1.50`), perspective camera (`FOV 48°`), and `OrbitControls`.
+3. Generates all procedural PBR textures (`createTextures`) respecting `renderer.capabilities.getMaxAnisotropy()`.
+4. Builds and adds scene layers in order:
+   - terrain, ballast embankment, sleepers, fasteners, and R65 rails (`createTerrainAndTracks`);
+   - rainwater puddles (`createPuddles`);
+   - portal gantry, grated catwalk, clamp-fitted handrails, caged ladder, cables, and signs (`createPortalGantry`);
+   - railway signal, relay cabinet `РШ-14`, kilometer posts, grass, bushes, and distant silhouettes (`createTracksideProps`);
+   - lighting (`intensityMul = 1.19`, `mixed` spectrum, flicker disabled), floodlight fixtures, and GLSL volumetric cones (`createLightingAndVolumetrics`);
+   - optional atmospheric dust (`dustSystem.js`) is skipped completely when `SCENE_DEFAULTS.dustEnabled === false`.
+5. Configures post-processing (`setupPostProcessing`), camera panel/hotkey bindings (`1`–`3`), and fixed mixed-spectrum `PMREM` reflections (`setupUIAndCamera`).
+6. Registers `resize`, `visibilitychange` (pauses RAF while tab is hidden), and `pagehide` (`dispose()` cleanup), fades out `#loading-overlay`, and starts `requestAnimationFrame(animate)`.
 
 ---
 
-## 5. Цикл кадра (`animate`) и освобождение ресурсов (`dispose`)
+## 5. Render Loop (`animate`) & Teardown (`dispose`)
 
-На каждом кадре (`dt` ограничен сверху `0.05 с`, без выделения новых объектов в памяти):
-1. Обновляется кубическая интерполяция активного перелёта камеры (`ui.updateCameraTransition`) с переиспользуемыми `Vector3`-буферами.
-2. Обновляется `OrbitControls` и принудительно ограничивается минимальная высота цели (`target.y ≥ 0.45`) и камеры (`camera.y ≥ 0.72`).
-3. Обновляются `uTime` объёмных конусов и направленные блики линз (`lightSystem.updateLighting`).
-4. Обновляются время покачивания травы (`grassUniforms.uTime`), смещение карты ряби луж и лёгкая пульсация светофора (`fogMul = 1.50`).
-5. Выполняется рендер через `postFx.composer.render()`.
+Every frame (`dt` clamped to `0.05 s`, zero per-frame heap allocations):
+1. Advances active cubic camera preset transitions (`ui.updateCameraTransition`) using pre-allocated `Vector3` buffers.
+2. Updates `OrbitControls` and enforces ground-clearance floors (`target.y ≥ 0.45`, `camera.y ≥ 0.72`).
+3. Updates volumetric cone drift (`uTime`) and camera-facing lens flare opacities (`lightSystem.updateLighting`).
+4. Updates wind-sway grass shader time (`grassUniforms.uTime`), puddle ripple UV scroll, and subtle signal pulse (`fogMul = 1.50`).
+5. Renders through `postFx.composer.render()`.
 
-При выгрузке страницы (`pagehide`) или повторной инициализации (`window.__disposeEveningRailways`) хэлпер `dispose()` останавливает `requestAnimationFrame`, снимает все DOM/window-слушатели, освобождает `OrbitControls`, `EffectComposer`/`UnrealBloomPass`, `PMREM` `WebGLRenderTarget`, все геометрии, материалы, процедурные `CanvasTexture`, карты теней и `WebGLRenderer`.
+On page unload (`pagehide`) or re-initialization (`window.__disposeEveningRailways`), `dispose()` cancels all pending `requestAnimationFrame` callbacks, removes every window/document/DOM listener, and disposes `OrbitControls`, `EffectComposer`/`UnrealBloomPass`, `PMREM` `WebGLRenderTarget`, all unique geometries, materials, procedural `CanvasTexture` instances, shadow maps, and `WebGLRenderer`.
