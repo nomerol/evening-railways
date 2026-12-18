@@ -279,40 +279,140 @@ export function createRailwaySignal({ x, y, z, rotY = -0.14, concreteMat, darkIr
   baseFlange.castShadow = true;
   sigGroup.add(baseFlange);
 
-  // 2. Steel Mast Pole + Black-White Striped Visibility Bands + Top Cap
+  // 2. Steel Mast Pole + Exact Taper-Matched Black-White Visibility Bands + Top Cap
+  const mastBottomY = 0.36;
   const mastHeight = 4.58;
-  const mastPole = new THREE.Mesh(new THREE.CylinderGeometry(0.066, 0.082, mastHeight, 12), darkIronMat);
-  mastPole.position.y = 0.36 + mastHeight * 0.5;
+  const mastRBot = 0.082;
+  const mastRTop = 0.066;
+  const mastSegs = 16;
+  const plinthTopY = 0.39; // Top face of sigBase (y = 0.15 + 0.48 * 0.5)
+
+  function mastRadiusAtY(y) {
+    const t = THREE.MathUtils.clamp((y - mastBottomY) / mastHeight, 0, 1);
+    return THREE.MathUtils.lerp(mastRBot, mastRTop, t);
+  }
+
+  const mastPole = new THREE.Mesh(
+    new THREE.CylinderGeometry(mastRTop, mastRBot, mastHeight, mastSegs),
+    darkIronMat
+  );
+  mastPole.position.y = mastBottomY + mastHeight * 0.5;
   mastPole.castShadow = true;
   mastPole.receiveShadow = true;
   sigGroup.add(mastPole);
 
-  const mastCap = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.072, 0.07, 12), clampMat);
-  mastCap.position.y = 0.36 + mastHeight + 0.03;
+  const mastCap = new THREE.Mesh(new THREE.CylinderGeometry(0.086, 0.072, 0.07, mastSegs), clampMat);
+  mastCap.position.y = mastBottomY + mastHeight + 0.03;
   sigGroup.add(mastCap);
 
-  const stripeWhiteMat = new THREE.MeshStandardMaterial({ color: '#b4bcc6', roughness: 0.78, metalness: 0.10 });
-  const stripeBlackMat = new THREE.MeshStandardMaterial({ color: '#14171c', roughness: 0.82, metalness: 0.14 });
+  // Open-ended bands following the exact mast taper (+2.5 mm radial clearance + polygonOffset -> zero clipping/Z-fighting)
+  const stripeWhiteMat = new THREE.MeshStandardMaterial({
+    color: '#b4bcc6',
+    roughness: 0.78,
+    metalness: 0.10,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const stripeBlackMat = new THREE.MeshStandardMaterial({
+    color: '#14171c',
+    roughness: 0.82,
+    metalness: 0.14,
+    polygonOffset: true,
+    polygonOffsetFactor: -1,
+    polygonOffsetUnits: -1,
+  });
+  const stripeH = 0.24;
+  const stripeStartY = 0.66;
+  const stripeClearance = 0.0025;
   for (let i = 0; i < 6; i++) {
+    const y0 = stripeStartY + i * stripeH;
+    const y1 = y0 + stripeH;
     const stripe = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.080, 0.081, 0.24, 12),
+      new THREE.CylinderGeometry(
+        mastRadiusAtY(y1) + stripeClearance,
+        mastRadiusAtY(y0) + stripeClearance,
+        stripeH,
+        mastSegs,
+        1,
+        true
+      ),
       i % 2 === 0 ? stripeWhiteMat : stripeBlackMat
     );
-    stripe.position.y = 0.78 + i * 0.24;
+    stripe.position.y = (y0 + y1) * 0.5;
+    stripe.receiveShadow = true;
     sigGroup.add(stripe);
   }
 
-  // Rear service ladder on the back of the mast (adds authentic silhouette depth)
-  for (const lx of [-0.14, 0.14]) {
-    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 3.6, 6), clampMat);
-    rail.position.set(lx, 2.35, -0.18);
+  // Rear service ladder seated cleanly onto concrete plinth via base flanges & clamped to mast via standoffs
+  const ladTopY = 4.15;
+  const ladZ = -0.18;
+  const ladHalfW = 0.14;
+  const ladH = ladTopY - plinthTopY;
+  const ladStileGeo = new THREE.CylinderGeometry(0.012, 0.012, ladH, 10);
+  const ladFlangeGeo = new THREE.BoxGeometry(0.064, 0.014, 0.064);
+  const ladSocketGeo = new THREE.CylinderGeometry(0.020, 0.022, 0.046, 10);
+  const ladCapGeo = new THREE.SphereGeometry(0.013, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5);
+
+  const ladFlangeMat = clampMat.clone();
+  ladFlangeMat.polygonOffset = true;
+  ladFlangeMat.polygonOffsetFactor = -1;
+  ladFlangeMat.polygonOffsetUnits = -1;
+
+  for (const lx of [-ladHalfW, ladHalfW]) {
+    const rail = new THREE.Mesh(ladStileGeo, clampMat);
+    rail.position.set(lx, plinthTopY + ladH * 0.5, ladZ);
+    rail.castShadow = true;
     sigGroup.add(rail);
+
+    // Base flange & socket collar anchoring ladder stile flush onto concrete plinth (no floating bottom!)
+    const flange = new THREE.Mesh(ladFlangeGeo, ladFlangeMat);
+    flange.position.set(lx, plinthTopY + 0.007, ladZ);
+    flange.receiveShadow = true;
+    sigGroup.add(flange);
+
+    const socket = new THREE.Mesh(ladSocketGeo, clampMat);
+    socket.position.set(lx, plinthTopY + 0.030, ladZ);
+    sigGroup.add(socket);
+
+    // Domed top end cap
+    const topCap = new THREE.Mesh(ladCapGeo, clampMat);
+    topCap.position.set(lx, ladTopY, ladZ);
+    sigGroup.add(topCap);
   }
-  const rungGeo = new THREE.CylinderGeometry(0.009, 0.009, 0.28, 6);
+
+  // Horizontal mast-to-ladder clamp collars & standoff brackets at 3 heights
+  const stileClampGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.036, 10);
+  const standoffBarGeo = new THREE.BoxGeometry(0.022, 0.024, Math.abs(ladZ));
+  for (const sy of [1.14, 2.34, 3.54]) {
+    const mR = mastRadiusAtY(sy);
+    const mastCollar = new THREE.Mesh(
+      new THREE.CylinderGeometry(mR + 0.011, mR + 0.011, 0.042, mastSegs),
+      clampMat
+    );
+    mastCollar.position.set(0, sy, 0);
+    sigGroup.add(mastCollar);
+
+    const crossTie = new THREE.Mesh(new THREE.BoxGeometry(ladHalfW * 2 + 0.02, 0.024, 0.024), clampMat);
+    crossTie.position.set(0, sy, ladZ + 0.02);
+    sigGroup.add(crossTie);
+
+    const centralArm = new THREE.Mesh(standoffBarGeo, clampMat);
+    centralArm.position.set(0, sy, ladZ * 0.5);
+    sigGroup.add(centralArm);
+
+    for (const lx of [-ladHalfW, ladHalfW]) {
+      const stileClamp = new THREE.Mesh(stileClampGeo, clampMat);
+      stileClamp.position.set(lx, sy, ladZ);
+      sigGroup.add(stileClamp);
+    }
+  }
+
+  const rungGeo = new THREE.CylinderGeometry(0.009, 0.009, ladHalfW * 2, 8);
   rungGeo.rotateZ(Math.PI / 2);
   for (let ry = 0.72; ry <= 4.05; ry += 0.32) {
     const rung = new THREE.Mesh(rungGeo, clampMat);
-    rung.position.set(0, ry, -0.18);
+    rung.position.set(0, ry, ladZ);
     sigGroup.add(rung);
   }
 
