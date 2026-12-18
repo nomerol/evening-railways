@@ -2,9 +2,7 @@
 
 **Live Demo:** https://nomerol.github.io/evening-railways/
 
-<!-- Preview: add a screenshot or GIF at docs/preview.png (or docs/preview.gif) and uncomment below
-![Night Railway Portal Gantry Preview](docs/preview.png)
--->
+![Night Railway Portal Gantry Preview](docs/preview.jpg)
 
 An interactive real-time 3D nocturnal railway scene built with **Three.js (WebGL2)**, depicting a 56 m double-track Russian broad-gauge (`1520 mm`, `R65` rails) line section with a steel lattice lighting portal gantry (`ЖП-14`), dual-layer GLSL volumetric floodlight cones, mirror-like rainwater puddles, and 100% procedural Canvas PBR materials.
 
@@ -100,6 +98,7 @@ evening-railways/
 │   └── ui/
 │       └── controls.js           # Camera transitions, 1–3 hotkeys & PMREM
 └── docs/
+    ├── preview.jpg               # Scene preview screenshot
     ├── ARCHITECTURE.md           # Module graph, coords & frame lifecycle
     ├── SCENE_AND_GEOMETRY.md     # Track R65, gantry, railings & props
     ├── MATERIALS_AND_SHADERS.md  # Canvas PBR, triplanar shaders & PMREM
