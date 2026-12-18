@@ -1,0 +1,14 @@
+{
+  "name": "evening-railways",
+  "version": "1.0.0",
+  "description": "Interactive real-time 3D night railway portal gantry scene built with Three.js (WebGL2), procedural Canvas PBR textures, and custom GLSL volumetric shaders.",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}
