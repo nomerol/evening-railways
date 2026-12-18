@@ -2,6 +2,10 @@
 
 **Live Demo:** https://nomerol.github.io/evening-railways/
 
+<!-- Preview: add a screenshot or GIF at docs/preview.png (or docs/preview.gif) and uncomment below
+![Night Railway Portal Gantry Preview](docs/preview.png)
+-->
+
 An interactive real-time 3D nocturnal railway scene built with **Three.js (WebGL2)**, depicting a 56 m double-track Russian broad-gauge (`1520 mm`, `R65` rails) line section with a steel lattice lighting portal gantry (`ЖП-14`), dual-layer GLSL volumetric floodlight cones, mirror-like rainwater puddles, and 100% procedural Canvas PBR materials.
 
 Zero external images, 3D models, or npm build dependencies are required: every PBR map, normal map, signage stencil, and PMREM night reflection environment is generated procedurally in the browser on `<canvas>`.
@@ -64,43 +68,43 @@ PORT=3000 HOST=0.0.0.0 node server.js
 ## Project Structure
 
 ```text
-eveningRailways/
-├── index.html                    # Entry point (English HUD, importmap, ES module bootstrap)
-├── package.json                  # Start scripts (npm start / npm run dev)
-├── server.js                     # Zero-dependency Node.js local HTTP server
-├── README.md                     # Project overview and quick start
-├── RULES.md                      # Geometry, UV/triplanar anti-stretch & joint-fittings rules
+evening-railways/
+├── index.html                    # Entry point, English HUD & importmap
+├── package.json                  # npm start / dev scripts
+├── server.js                     # Zero-dependency Node HTTP server
+├── README.md                     # Overview & quick start
+├── RULES.md                      # UV/triplanar & joint-fittings rules
 ├── styles/
-│   └── main.css                  # Translucent HUD and collapsible Camera panel styles
+│   └── main.css                  # HUD & Camera panel styles
 ├── src/
-│   ├── main.js                   # WebGL2 renderer, scene assembly, render loop & dispose()
+│   ├── main.js                   # WebGL2 setup, render loop & dispose()
 │   ├── config/
-│   │   └── constants.js          # Metric dimensions, puddles, camera presets & locked defaults
+│   │   └── constants.js          # Metric layout, presets & defaults
 │   ├── utils/
-│   │   └── noise.js              # Seeded PRNG, tileable Value/FBM/Voronoi noise & Sobel normals
+│   │   └── noise.js              # PRNG, tileable noise & Sobel normals
 │   ├── materials/
-│   │   ├── textures.js           # Procedural Canvas PBR maps + triplanar steel/concrete shaders
-│   │   └── environment.js        # Procedural nocturnal PMREM reflection environment
+│   │   ├── textures.js           # Canvas PBR maps & triplanar shaders
+│   │   └── environment.js        # Nocturnal PMREM reflection map
 │   ├── scene/
-│   │   ├── terrainAndTracks.js   # Embankment, ballast, R65 rails, sleepers & fasteners
-│   │   ├── puddles.js            # Mirror-like rainwater puddles between sleepers & tracks
-│   │   ├── portalGantry.js       # Foundations, lattice gantry, catwalk, clamp-fitted railings & ladder
-│   │   ├── railwaySignal.js      # 3D mast railway signal (hoods, Fresnel lenses & beam)
-│   │   ├── relayCabinet.js       # Double-door relay cabinet (РШ-14) with louvers & concrete piers
-│   │   └── tracksideProps.js     # Transition stones, wind-animated grass, bushes & silhouettes
+│   │   ├── terrainAndTracks.js   # Embankment, ballast, R65 rails & sleepers
+│   │   ├── puddles.js            # Rainwater puddles between tracks
+│   │   ├── portalGantry.js       # Lattice gantry, catwalk, railings & ladder
+│   │   ├── railwaySignal.js      # 3D mast signal, hoods, lenses & beam
+│   │   ├── relayCabinet.js       # Relay cabinet (РШ-14) & concrete piers
+│   │   └── tracksideProps.js     # Stones, animated grass & silhouettes
 │   ├── lighting/
-│   │   ├── lightingSystem.js     # 6 floodlights (mixed 1.19x), shadows & GLSL volumetric cones (1.50x)
-│   │   └── dustSystem.js         # Optional GPU dust motes (disabled by default, skipped on load)
+│   │   ├── lightingSystem.js     # 6 floodlights, shadows & GLSL light cones
+│   │   └── dustSystem.js         # Optional GPU dust (disabled by default)
 │   ├── postprocessing/
-│   │   └── composer.js           # EffectComposer: RenderPass + UnrealBloomPass + OutputPass + dispose()
+│   │   └── composer.js           # RenderPass, UnrealBloom & OutputPass
 │   └── ui/
-│       └── controls.js           # Camera preset transitions, 1–3 hotkeys, PMREM & Camera panel
+│       └── controls.js           # Camera transitions, 1–3 hotkeys & PMREM
 └── docs/
-    ├── ARCHITECTURE.md           # Module graph, metric coordinate system & frame lifecycle
-    ├── SCENE_AND_GEOMETRY.md     # Track R65 profile, portal gantry, railings, puddles & props
-    ├── MATERIALS_AND_SHADERS.md  # Procedural Canvas PBR, triplanar shaders & PMREM
-    ├── LIGHTING_AND_POSTFX.md    # Floodlights, 2048x2048 shadows, volumetric cones & post-FX
-    └── PERFORMANCE_AND_UI.md     # InstancedMesh budgets, disposal lifecycle, camera & HUD
+    ├── ARCHITECTURE.md           # Module graph, coords & frame lifecycle
+    ├── SCENE_AND_GEOMETRY.md     # Track R65, gantry, railings & props
+    ├── MATERIALS_AND_SHADERS.md  # Canvas PBR, triplanar shaders & PMREM
+    ├── LIGHTING_AND_POSTFX.md    # Floodlights, shadows, cones & post-FX
+    └── PERFORMANCE_AND_UI.md     # Instancing, dispose(), camera & HUD
 ```
 
 ---
